@@ -15,7 +15,7 @@ delay(500);
 speed = 0;  // Reset rychlosti zpět na 0
 ESC.write(Speed);
 delay(500);
-speed = 30;  // Nastavení počáteční rychlosti na 90 (střední hodnota)
+speed = 15;  // Nastavení počáteční rychlosti na 90 (střední hodnota)
 ESC.write(Speed);
 }
 
