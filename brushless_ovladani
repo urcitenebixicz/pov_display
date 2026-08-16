@@ -6,10 +6,22 @@ int Speed;
 
 void setup(){
 ESC.attach(9,1000,2000);  // Připojení ESC na pin 9, s minimálním a maximálním pulsem 1000 a 2000 mikrosekund
+speed = 0;  // Inicializace rychlosti na 0
+ESC.write(Speed);
+delay(500);  // Čekání 2 sekundy pro inicializaci ESC
+speed = 180;  // Nastavení počáteční rychlosti na 180 (maximální hodnota)
+ESC.write(Speed);
+delay(500);
+speed = 0;  // Reset rychlosti zpět na 0
+ESC.write(Speed);
+delay(500);
+speed = 30;  // Nastavení počáteční rychlosti na 90 (střední hodnota)
+ESC.write(Speed);
 }
 
+
 void loop(){
-  Speed = analogRead(A0);
-  Speed = map(Speed, 0, 1023, 0, 180);
-  ESC.write(Speed);
+ // Speed = analogRead(A0);  // Čtení hodnoty z potenciometru připojeného na pin A0
+ //Speed = map(Speed, 0, 1023, 0, 180);
+
 }
