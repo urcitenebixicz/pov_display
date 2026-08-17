@@ -8,8 +8,8 @@ import math
 NUM_LEDS = 7 # pocet ledek na jedne strane ramena, takze realne je 2x7 ledek na celem ramene
 NUM_ANGLES = 30 #musi byt delitelne 2, jinak mi nebude fungovat soumernost a bude nutne to prepsat
 
-IN_FILENAME = "vzor.png"
-OUT_FILENAME = "out.png"
+IN_FILENAME = "led\\leddisplay_arduino\\vzor.png"
+OUT_FILENAME = "led\\leddisplay_arduino\\out.png"    
 
 im = Image.open(IN_FILENAME)
 cr = im.crop((0,0,min(im.width,im.height),min(im.width,im.height)))
@@ -77,3 +77,38 @@ for x in range(NUM_ANGLES):
 
 out.save(OUT_FILENAME)
 print(f'File {OUT_FILENAME} saved.')
+
+# Vygeneruj C++ kod s inicializaci image pole pro Arduino
+cpp_filename = "led\\leddisplay_arduino\\image_data.h"
+with open(cpp_filename, 'w') as f:
+    f.write("// Auto-generated image data\n")
+    f.write("// Pocet uhlu: {}, pocet LED: {}\n".format(NUM_ANGLES, NUM_LEDS*2))
+    f.write("CRGB image[{}][14] = {{\n".format(NUM_ANGLES))
+    
+    for angle_id in range(NUM_ANGLES):
+        f.write("  { ")
+        for led_id in range(NUM_LEDS*2):
+            r, g, b = (cmp[led_id][angle_id]).getComputed()
+            f.write("CRGB({}, {}, {})".format(r, g, b))
+            if led_id < NUM_LEDS*2 - 1:
+                f.write(", ")
+        f.write(" }")
+        if angle_id < NUM_ANGLES - 1:
+            f.write(",\n")
+        else:
+            f.write("\n")
+    
+    f.write("};\n")
+
+print(f'File {cpp_filename} saved.')
+
+# Vygeneruj binarni data pro poslani pres Serial
+binary_filename = "led\\leddisplay_arduino\\image.dat"
+with open(binary_filename, 'wb') as f:
+    for angle_id in range(NUM_ANGLES):
+        for led_id in range(NUM_LEDS*2):
+            r, g, b = (cmp[led_id][angle_id]).getComputed()
+            f.write(bytes([int(r), int(g), int(b)]))
+
+print(f'File {binary_filename} saved.')
+print(f'Total data size: {NUM_ANGLES * NUM_LEDS * 2 * 3} bytes')

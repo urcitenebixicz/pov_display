@@ -2,7 +2,7 @@
 #include <Adafruit_NeoPixel.h>
 
 #define NUM_LEDS 14
-#define DATA_PIN 3
+#define DATA_PIN 13
 // HALL_PIN odstranen - senzor neni potreba pri konstantni rychlosti
 
 // Jas podle pozice: 1/13, 3/13, ..., 13/13
@@ -20,7 +20,7 @@ CRGB image[ANGLES][14];
 // Zmeneno: zruseny volatile promenne pro senzor
 unsigned long startTime = 0;
 
-Adafruit_NeoPixel strip(NUM_LEDS, DATA_PIN, NEO_RGBW + NEO_KHZ400);
+Adafruit_NeoPixel strip(NUM_LEDS, DATA_PIN,NEO_GRB + NEO_KHZ800);
 
 
 
@@ -103,10 +103,9 @@ void loop() {
 
   for(int i = 0; i < NUM_LEDS; i++) {
     strip.setPixelColor(i,
-                        (uint8_t)(image[currentAngle][i].g * brightness[i % 7]),
                         (uint8_t)(image[currentAngle][i].r * brightness[i % 7]),
-                        (uint8_t)(image[currentAngle][i].b * brightness[i % 7]),
-                        (uint8_t)(50 * brightness[i % 7]));
+                        (uint8_t)(image[currentAngle][i].g * brightness[i % 7]),
+                        (uint8_t)(image[currentAngle][i].b * brightness[i % 7]));
   }
   strip.show();
 
