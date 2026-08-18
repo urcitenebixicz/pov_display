@@ -81,15 +81,19 @@ print(f'File {OUT_FILENAME} saved.')
 # Vygeneruj C++ kod s inicializaci image pole pro Arduino
 cpp_filename = "led\\leddisplay_arduino\\image_data.h"
 with open(cpp_filename, 'w') as f:
+    f.write("#ifndef GENERATED_IMAGE_DATA_H\n")
+    f.write("#define GENERATED_IMAGE_DATA_H\n\n")
+    f.write("#include <Adafruit_NeoPixel.h>\n\n")
+    f.write("struct RGBPixel { uint8_t r; uint8_t g; uint8_t b; };\n\n")
     f.write("// Auto-generated image data\n")
     f.write("// Pocet uhlu: {}, pocet LED: {}\n".format(NUM_ANGLES, NUM_LEDS*2))
-    f.write("CRGB image[{}][14] = {{\n".format(NUM_ANGLES))
-    
+    f.write("RGBPixel generatedImage[{}][14] = {{\n".format(NUM_ANGLES))
+
     for angle_id in range(NUM_ANGLES):
         f.write("  { ")
         for led_id in range(NUM_LEDS*2):
             r, g, b = (cmp[led_id][angle_id]).getComputed()
-            f.write("CRGB({}, {}, {})".format(r, g, b))
+            f.write("{{ {}, {}, {} }}".format(int(r), int(g), int(b)))
             if led_id < NUM_LEDS*2 - 1:
                 f.write(", ")
         f.write(" }")
@@ -97,8 +101,9 @@ with open(cpp_filename, 'w') as f:
             f.write(",\n")
         else:
             f.write("\n")
-    
-    f.write("};\n")
+
+    f.write("};\n\n")
+    f.write("#endif\n")
 
 print(f'File {cpp_filename} saved.')
 
