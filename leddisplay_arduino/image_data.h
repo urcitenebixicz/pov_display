@@ -3,7 +3,10 @@
 
 #include <Adafruit_NeoPixel.h>
 
+#ifndef RGBPIXEL_DEFINED
+#define RGBPIXEL_DEFINED
 struct RGBPixel { uint8_t r; uint8_t g; uint8_t b; };
+#endif
 
 // Auto-generated image data
 // Pocet uhlu: 30, pocet LED: 14
