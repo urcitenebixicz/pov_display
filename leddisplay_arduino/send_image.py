@@ -16,6 +16,9 @@ COM_PORT = "COM12"  # Zmente podle sve Arduino desky
 BAUDRATE = 9600
 SCRIPT_DIR = Path(__file__).resolve().parent
 MAGIC = b"POVM"
+# The Arduino reconstructs the 32-bit header using little-endian byte order.
+# Keep the byte stream and the firmware constant in the same order to avoid the
+# "Invalid serial header" error.
 
 
 def auto_detect_port():
@@ -30,13 +33,35 @@ def auto_detect_port():
 def send_image(image_file):
     """Posila obrazova data z binary souboru do Arduina pres Serial"""
     port = auto_detect_port()
+    print(f"Available serial ports: {[p.device for p in list_ports.comports()]}")
     print(f"Using serial port: {port}")
 
     try:
         ser = serial.Serial(port, BAUDRATE, timeout=2)
-        time.sleep(2)  # Cekej az se Arduino inicializuje
+        time.sleep(1)
+        try:
+            ser.setDTR(False)
+            ser.setRTS(False)
+            time.sleep(0.2)
+            ser.setDTR(True)
+            ser.setRTS(True)
+        except Exception:
+            pass
+        time.sleep(1)
         ser.reset_input_buffer()
         ser.reset_output_buffer()
+
+        deadline = time.time() + 3
+        while time.time() < deadline:
+            if ser.in_waiting:
+                try:
+                    line = ser.readline().decode('utf-8', errors='replace').strip()
+                except Exception:
+                    break
+                if line:
+                    print(f"Arduino: {line}")
+            else:
+                time.sleep(0.05)
 
         with open(image_file, 'rb') as f:
             data = f.read()
@@ -46,11 +71,17 @@ def send_image(image_file):
             raise ValueError(f"Unexpected payload size: {len(data)} bytes (expected {expected})")
 
         frame = MAGIC + len(data).to_bytes(4, byteorder='little') + data
+        print(f"Image file size: {len(data)} bytes")
+        print(f"Full frame size: {len(frame)} bytes")
+        print(f"Header bytes (first 8): {frame[:8].hex()}")
         print(f"Sending {len(frame)} bytes from {image_file}...")
-        ser.write(frame)
+        written = ser.write(frame)
+        print(f"Serial write() returned: {written} bytes")
+        ser.flush()
 
-        time.sleep(0.2)
-        while ser.in_waiting:
+        time.sleep(0.5)
+        deadline = time.time() + 5
+        while time.time() < deadline and ser.in_waiting:
             line = ser.readline().decode('utf-8', errors='replace').strip()
             if line:
                 print(f"Arduino: {line}")
@@ -60,7 +91,8 @@ def send_image(image_file):
 
     except serial.SerialException as e:
         print(f"Serial error: {e}")
-        print(f"Check if the Arduino is connected and the port is correct: {port}")
+        print(f"Check if the Arduino is connected, the port is correct, and no other app is using {port}.")
+        print("Close Arduino IDE Serial Monitor / Putty / other serial terminals and try again.")
         sys.exit(1)
     except FileNotFoundError:
         print(f"File {image_file} not found")
