@@ -29,67 +29,80 @@ const uint32_t IMAGE_MAGIC = 0x4D564F50UL; // little-endian value of bytes "POVM
 RGBPixel image[ANGLES][14];
 
 bool readFrameFromSerial() {
-  while (Serial.available() > 0) {
-    if (Serial.peek() != 0x50) { // 'P' in "POVM"; discard stale garbage bytes until magic start
-      Serial.read();
-      continue;
-    }
+  static uint8_t header[8];
+  static uint8_t headerBytes = 0;
+  static uint16_t payloadBytes = 0;
+  static bool receivingPayload = false;
+  uint8_t *pixelData = reinterpret_cast<uint8_t *>(image);
 
-    if (Serial.available() < 8) {
+  if (receivingPayload) {
+    while (Serial.available() > 0 && payloadBytes < FRAME_BYTES) {
+      pixelData[payloadBytes++] = (uint8_t)Serial.read();
+    }
+    if (payloadBytes < FRAME_BYTES) {
       return false;
     }
-
-    uint32_t magic = 0;
-    magic |= (uint32_t)Serial.read();
-    magic |= ((uint32_t)Serial.read()) << 8;
-    magic |= ((uint32_t)Serial.read()) << 16;
-    magic |= ((uint32_t)Serial.read()) << 24;
-
-    if (magic != IMAGE_MAGIC) {
-      // Keep scanning for the next valid header in the stream.
-      Serial.print("Invalid serial header: 0x");
-      Serial.println(magic, HEX);
-      continue;
-    }
-
-    uint32_t incomingLength = 0;
-    incomingLength |= (uint32_t)Serial.read();
-    incomingLength |= ((uint32_t)Serial.read()) << 8;
-    incomingLength |= ((uint32_t)Serial.read()) << 16;
-    incomingLength |= ((uint32_t)Serial.read()) << 24;
-
-    if (incomingLength != FRAME_BYTES) {
-      Serial.print("Unexpected frame length: ");
-      Serial.print(incomingLength);
-      Serial.print(" bytes (expected ");
-      Serial.print(FRAME_BYTES);
-      Serial.println(")");
-      return false;
-    }
-
-    if (Serial.available() < FRAME_BYTES) {
-      return false;
-    }
-
-    int receivedBytes = 0;
-    for (int a = 0; a < ANGLES; a++) {
-      for (int l = 0; l < NUM_LEDS; l++) {
-        image[a][l].r = Serial.read();
-        image[a][l].g = Serial.read();
-        image[a][l].b = Serial.read();
-        receivedBytes += 3;
-      }
-    }
-
     Serial.print("Image updated. Received bytes: ");
-    Serial.println(receivedBytes);
+    Serial.println(payloadBytes);
     Serial.print("Sample pixel [0][0]: R=");
     Serial.print(image[0][0].r);
     Serial.print(" G=");
     Serial.print(image[0][0].g);
     Serial.print(" B=");
     Serial.println(image[0][0].b);
+    payloadBytes = 0;
+    receivingPayload = false;
     return true;
+  }
+
+  while (Serial.available() > 0) {
+    uint8_t value = (uint8_t)Serial.read();
+
+    if (headerBytes == 0 && value != 'P') {
+      continue;
+    }
+
+    header[headerBytes++] = value;
+    if (headerBytes < sizeof(header)) {
+      continue;
+    }
+
+    uint32_t magic = (uint32_t)header[0]
+      | ((uint32_t)header[1] << 8)
+      | ((uint32_t)header[2] << 16)
+      | ((uint32_t)header[3] << 24);
+    uint32_t incomingLength = (uint32_t)header[4]
+      | ((uint32_t)header[5] << 8)
+      | ((uint32_t)header[6] << 16)
+      | ((uint32_t)header[7] << 24);
+
+    headerBytes = 0;
+    if (magic != IMAGE_MAGIC || incomingLength != FRAME_BYTES) {
+      Serial.println("Invalid serial frame header");
+      continue;
+    }
+
+    payloadBytes = 0;
+    receivingPayload = true;
+    while (Serial.available() > 0 && payloadBytes < FRAME_BYTES) {
+      pixelData[payloadBytes++] = (uint8_t)Serial.read();
+    }
+
+    if (payloadBytes == FRAME_BYTES) {
+      Serial.print("Image updated. Received bytes: ");
+      Serial.println(payloadBytes);
+      Serial.print("Sample pixel [0][0]: R=");
+      Serial.print(image[0][0].r);
+      Serial.print(" G=");
+      Serial.print(image[0][0].g);
+      Serial.print(" B=");
+      Serial.println(image[0][0].b);
+      payloadBytes = 0;
+      receivingPayload = false;
+      return true;
+    }
+
+    return false;
   }
 
   return false;
