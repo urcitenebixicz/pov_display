@@ -1,0 +1,11 @@
+{
+  "angles": 30,
+  "leds": 14,
+  "sector_degrees": 12,
+  "pitch_cm": 1.2,
+  "first_radius_cm": 0.3,
+  "rotation_degrees": 0.0,
+  "clockwise": false,
+  "payload_bytes": 1260,
+  "data_file": "image_linear.dat"
+}

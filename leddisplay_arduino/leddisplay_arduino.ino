@@ -25,8 +25,9 @@ const int ANGLES = 30;
 const int FRAME_BYTES = ANGLES * NUM_LEDS * 3;
 const uint32_t IMAGE_MAGIC = 0x4D564F50UL; // little-endian value of bytes "POVM" as read from Serial
 
-// Obraz v RAM; data se načtou z image_data.h nebo přes Serial
-RGBPixel image[ANGLES][14];
+// Obraz v RAM; data se načtou přes Serial
+RGBPixel image[ANGLES][NUM_LEDS];
+RGBPixel lastDisplayed[NUM_LEDS];
 
 bool readFrameFromSerial() {
   static uint8_t header[8];
@@ -135,6 +136,12 @@ void setup() {
     }
   }
 
+  for (int l = 0; l < NUM_LEDS; l++) {
+    lastDisplayed[l].r = 0;
+    lastDisplayed[l].g = 0;
+    lastDisplayed[l].b = 0;
+  }
+
   strip.begin();
   strip.show();
   Serial.println("POV Display ready (serial-only mode). Send image data over Serial to update.");
@@ -155,13 +162,22 @@ void loop() {
   float currentAngleRad = fmod(timeElapsed * omega, 2 * PI);
   int currentAngle = (int)(currentAngleRad * ANGLES / (2 * PI)) % ANGLES;
 
+  bool pixelsChanged = false;
   for(int i = 0; i < NUM_LEDS; i++) {
     uint8_t r = (uint8_t)(image[currentAngle][i].r * brightness[i % 7]);
     uint8_t g = (uint8_t)(image[currentAngle][i].g * brightness[i % 7]);
     uint8_t b = (uint8_t)(image[currentAngle][i].b * brightness[i % 7]);
-    strip.setPixelColor(i, r, g, b);
+    if (lastDisplayed[i].r != r || lastDisplayed[i].g != g || lastDisplayed[i].b != b) {
+      strip.setPixelColor(i, r, g, b);
+      lastDisplayed[i].r = r;
+      lastDisplayed[i].g = g;
+      lastDisplayed[i].b = b;
+      pixelsChanged = true;
+    }
   }
-  strip.show();
+  if (pixelsChanged) {
+    strip.show();
+  }
 
    /*
   // Zobraz obraz pro aktualni uhel
