@@ -1,7 +1,8 @@
-#include <Adafruit_NeoPixel.h>
+#include <APA102.h>
 
 #define NUM_LEDS 14
 #define DATA_PIN 13
+#define CLOCK_PIN 14
 // HALL_PIN odstranen - senzor neni potreba pri konstantni rychlosti
 
 #ifndef RGBPIXEL_DEFINED
@@ -12,6 +13,47 @@ struct RGBPixel {
   uint8_t b;
 };
 #endif
+
+
+int revolves_ps; // revolves per second, to be measured
+int hall_sensor_timeout_ms; // hall sensor timeout, to be calculated from rps
+
+int measure_revolves_ps(uint8_t hall_sensor_pin){
+  // measure revolves per second from Hall sensor input
+  unsigned long startTime, endTime;
+  bool hallState = true;
+
+  //wait for the first impulse to start measuring
+  while(hallState){
+    hallState = digitalRead(hall_sensor_pin);
+    delay(1);
+  }
+  while(!hallState){
+    hallState = digitalRead(hall_sensor_pin);
+    delay(1);
+  }
+  Serial.println("Measuring initiated");
+
+  startTime = millis();
+  for(uint16_t i=0; i<100; i++){
+    while(hallState){
+      hallState = digitalRead(hall_sensor_pin);
+      delay(1);
+    }
+    while(!hallState){
+      hallState = digitalRead(hall_sensor_pin);
+      delay(1);
+    }
+    Serial.println(i);
+  }
+  endTime = millis();
+  Serial.print("Elapsed time (ms):");
+  Serial.println(endTime-startTime);
+  unsigned long rps = 100000/(endTime-startTime);
+  Serial.print("rps: ");
+  Serial.println(rps);
+  return int(rps);
+}
 
 // Serial-only firmware: image data is loaded over Serial, not from image_data.h.
 // Jas podle pozice: 1/13, 3/13, ..., 13/13
@@ -28,6 +70,7 @@ const uint32_t IMAGE_MAGIC = 0x4D564F50UL; // little-endian value of bytes "POVM
 // Obraz v RAM; data se načtou přes Serial
 RGBPixel image[ANGLES][NUM_LEDS];
 RGBPixel lastDisplayed[NUM_LEDS];
+rgb_color outputColors[NUM_LEDS];
 
 bool readFrameFromSerial() {
   static uint8_t header[8];
@@ -112,7 +155,7 @@ bool readFrameFromSerial() {
 // Zmeneno: zruseny volatile promenne pro senzor
 unsigned long startTime = 0;
 
-Adafruit_NeoPixel strip(NUM_LEDS, DATA_PIN,NEO_GRB + NEO_KHZ800);
+APA102<DATA_PIN, CLOCK_PIN> strip;
 
 
 
@@ -142,9 +185,13 @@ void setup() {
     lastDisplayed[l].b = 0;
   }
 
-  strip.begin();
-  strip.show();
   Serial.println("POV Display ready (serial-only mode). Send image data over Serial to update.");
+
+    delay(2000);
+    
+  revolves_ps = measure_revolves_ps(2); // measure rps
+  hall_sensor_timeout_ms = 250/revolves_ps;
+
 }
 
 void loop() {
@@ -168,7 +215,7 @@ void loop() {
     uint8_t g = (uint8_t)(image[currentAngle][i].g * brightness[i % 7]);
     uint8_t b = (uint8_t)(image[currentAngle][i].b * brightness[i % 7]);
     if (lastDisplayed[i].r != r || lastDisplayed[i].g != g || lastDisplayed[i].b != b) {
-      strip.setPixelColor(i, r, g, b);
+      outputColors[i] = rgb_color(r, g, b);
       lastDisplayed[i].r = r;
       lastDisplayed[i].g = g;
       lastDisplayed[i].b = b;
@@ -176,7 +223,7 @@ void loop() {
     }
   }
   if (pixelsChanged) {
-    strip.show();
+    strip.write(outputColors, NUM_LEDS);
   }
 
    /*
