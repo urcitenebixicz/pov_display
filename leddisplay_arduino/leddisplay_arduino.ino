@@ -1,9 +1,11 @@
 #include <APA102.h>
 
-#define NUM_LEDS 14
+#define NUM_LEDS 42
 #define DATA_PIN 13
 #define CLOCK_PIN 14
-// HALL_PIN odstranen - senzor neni potreba pri konstantni rychlosti
+// HALL_PIN neniiiiiiodstranen - senzor neni potreba pri konstantni rychlosti
+#define HALL_PIN 2
+
 
 #ifndef RGBPIXEL_DEFINED
 #define RGBPIXEL_DEFINED
@@ -15,8 +17,25 @@ struct RGBPixel {
 #endif
 
 
+// Serial-only firmware: image data is loaded over Serial, not from image_data.h.
+// Jas podle pozice: 1/13, 3/13, ..., 13/13
+float brightness[7] = {1.0/13, 3.0/13, 5.0/13, 7.0/13, 9.0/13, 11.0/13, 13.0/13};
+
+// Pocet casovych pozic za otacku. Jednotlive LED mohou mit mene vzorku;
+// prevodnik jejich hodnoty opakuje v tomto spolecnem rastru.
+const int ANGLES = 360;
+const int FRAME_BYTES = ANGLES * NUM_LEDS * 3;
+const uint32_t IMAGE_MAGIC = 0x4D564F50UL; // little-endian value of bytes "POVM" as read from Serial
+
+// Obraz v RAM; data se načtou přes Serial
+RGBPixel image[ANGLES][NUM_LEDS];
+RGBPixel lastDisplayed[NUM_LEDS];
+rgb_color outputColors[NUM_LEDS];
+
+
 int revolves_ps; // revolves per second, to be measured
 int hall_sensor_timeout_ms; // hall sensor timeout, to be calculated from rps
+float omega = 0.0;
 
 int measure_revolves_ps(uint8_t hall_sensor_pin){
   // measure revolves per second from Hall sensor input
@@ -54,23 +73,6 @@ int measure_revolves_ps(uint8_t hall_sensor_pin){
   Serial.println(rps);
   return int(rps);
 }
-
-// Serial-only firmware: image data is loaded over Serial, not from image_data.h.
-// Jas podle pozice: 1/13, 3/13, ..., 13/13
-float brightness[7] = {1.0/13, 3.0/13, 5.0/13, 7.0/13, 9.0/13, 11.0/13, 13.0/13};
-
-// Uhlova rychlost: 31*pi rad/s
-const float omega = 5.0 * PI;
-
-// Pocet uhlu pro obraz (menší pro úsporu paměti)
-const int ANGLES = 30;
-const int FRAME_BYTES = ANGLES * NUM_LEDS * 3;
-const uint32_t IMAGE_MAGIC = 0x4D564F50UL; // little-endian value of bytes "POVM" as read from Serial
-
-// Obraz v RAM; data se načtou přes Serial
-RGBPixel image[ANGLES][NUM_LEDS];
-RGBPixel lastDisplayed[NUM_LEDS];
-rgb_color outputColors[NUM_LEDS];
 
 bool readFrameFromSerial() {
   static uint8_t header[8];
@@ -161,7 +163,7 @@ APA102<DATA_PIN, CLOCK_PIN> strip;
 
 void setup() {
   //FastLED.addLeds<WS2812B, DATA_PIN, GRB>(leds, NUM_LEDS);
-
+  pinMode(HALL_PIN, INPUT); // Hall sensor
   //FastLED.addLeds<SK6812, DATA_PIN, GRB>(leds, NUM_LEDS).setRgbw(RgbwDefault());
   //FastLED.setBrightness(128);
   delay(2000);
@@ -189,9 +191,9 @@ void setup() {
 
     delay(2000);
     
-  revolves_ps = measure_revolves_ps(2); // measure rps
+  revolves_ps = measure_revolves_ps(HALL_PIN); // measure rps
   hall_sensor_timeout_ms = 250/revolves_ps;
-
+  omega = revolves_ps * 2.0 * PI;
 }
 
 void loop() {
