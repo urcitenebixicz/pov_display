@@ -13,7 +13,7 @@ import json
 from pathlib import Path
 
 # Nstavte spravny COM port a baudrate
-COM_PORT = "COM12"  # Zmente podle sve Arduino desky
+COM_PORT = "COM13"  # Zmente podle sve Arduino desky
 BAUDRATE = 9600
 SCRIPT_DIR = Path(__file__).resolve().parent
 DEFAULT_IMAGE_FILE = SCRIPT_DIR / "image_linear.dat"

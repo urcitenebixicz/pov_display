@@ -19,7 +19,7 @@ struct RGBPixel {
 
 // Serial-only firmware: image data is loaded over Serial, not from image_data.h.
 // Jas podle pozice: 1/13, 3/13, ..., 13/13
-float brightness[7] = {1.0/13, 3.0/13, 5.0/13, 7.0/13, 9.0/13, 11.0/13, 13.0/13};
+float brightness[7] = {1.0/13, 3.0/13, 5.0/13, 7.0/13, 9.0/13, 11.0/13, 13.0/13}; // tohle nejde kdyz je 42 LED
 
 // Pocet casovych pozic za otacku. Jednotlive LED mohou mit mene vzorku;
 // prevodnik jejich hodnoty opakuje v tomto spolecnem rastru.
@@ -211,7 +211,7 @@ void loop() {
   float currentAngleRad = fmod(timeElapsed * omega, 2 * PI);
   int currentAngle = (int)(currentAngleRad * ANGLES / (2 * PI)) % ANGLES;
 
-  bool pixelsChanged = false;
+  bool pixelsChanged = false;    // brightnes nejde je na 7 led ne na 42 led
   for(int i = 0; i < NUM_LEDS; i++) {
     uint8_t r = (uint8_t)(image[currentAngle][i].r * brightness[i % 7]);
     uint8_t g = (uint8_t)(image[currentAngle][i].g * brightness[i % 7]);
