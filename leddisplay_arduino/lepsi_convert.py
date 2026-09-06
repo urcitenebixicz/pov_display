@@ -63,7 +63,7 @@ def sample_sector(image, center, inner_radius, outer_radius, start_angle, end_an
 	cx, cy = center
 	pixels = []
 	min_x = max(0, math.floor(cx - outer_radius))
-	max_x = min(width - 1, math.ceil(cx + outer_radius))
+	max_x = min(width - 1, math.ceil(cx + outer_radius))  // dgfdhdhf
 	min_y = max(0, math.floor(cy - outer_radius))
 	max_y = min(height - 1, math.ceil(cy + outer_radius))
 
